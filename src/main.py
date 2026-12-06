@@ -1,52 +1,37 @@
+"""Adhan notifier: post London prayer times to Discord."""
+
 import datetime
 import logging
-import os
 import time
 from zoneinfo import ZoneInfo
 
 import requests
-from dotenv import load_dotenv
 
-from fetch_times import get_prayer_times
+from api import get_prayer_times
+from discord_webhook import WEBHOOK_URL, send_message
+from schedule import format_timetable, prayers_due
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)-8s %(message)s",
-    handlers=[logging.StreamHandler(), logging.FileHandler("bot.log", encoding="utf-8")],
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler("bot.log", encoding="utf-8"),
+    ],
 )
 log = logging.getLogger("adhan")
-
-load_dotenv()
-WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL")
-if not WEBHOOK_URL:
-    raise SystemExit("DISCORD_WEBHOOK_URL is missing - check your .env file")
 
 LONDON = ZoneInfo("Europe/London")
 CHECK_EVERY = 30  # seconds between checks
 
 
-def send_message(text):
-    """Post a message to the Discord channel through the webhook."""
-    response = requests.post(WEBHOOK_URL, json={"content": text}, timeout=10)
-    response.raise_for_status()
+def main() -> None:
+    if not WEBHOOK_URL:
+        raise SystemExit("DISCORD_WEBHOOK_URL is missing - check your .env file")
 
-
-def prayers_due(times, now_hhmm, already_sent):
-    """Return the names of prayers whose time is now and haven't been sent yet."""
-    return [name for name, t in times.items() if t == now_hhmm and name not in already_sent]
-
-
-def format_timetable(day, times):
-    """Build the morning message listing all of today's prayer times."""
-    lines = [f"**Prayer times for {day:%A %d %B}**"]
-    lines += [f"{name}: {t}" for name, t in times.items()]
-    return "\n".join(lines)
-
-
-def main():
-    prayer_times = {}      # today's times, e.g. {"Fajr": "06:02", ...}
-    sent_today = set()     # prayers already announced today
-    current_date = None    # which day prayer_times belongs to
+    prayer_times: dict[str, str] = {}
+    sent_today: set[str] = set()
+    current_date: datetime.date | None = None
     log.info("Adhan notifier started")
 
     while True:
@@ -57,7 +42,9 @@ def main():
             try:
                 prayer_times = get_prayer_times()
             except (requests.RequestException, KeyError, ValueError):
-                log.exception(f"Couldn't fetch prayer times, trying again in {CHECK_EVERY}s")
+                log.exception(
+                    f"Couldn't fetch prayer times, trying again in {CHECK_EVERY}s"
+                )
                 time.sleep(CHECK_EVERY)
                 continue
 
