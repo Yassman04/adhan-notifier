@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from api import get_prayer_times
 from discord_webhook import WEBHOOK_URL, send_message
+from provider import LondonProvider
 from schedule import format_timetable, prayers_due
 
 logging.basicConfig(
@@ -21,7 +21,8 @@ logging.basicConfig(
 )
 log = logging.getLogger("adhan")
 
-LONDON = ZoneInfo("Europe/London")
+PROVIDER = LondonProvider()
+TZ = ZoneInfo(PROVIDER.timezone)
 CHECK_EVERY = 30  # seconds between checks
 
 
@@ -35,12 +36,12 @@ def main() -> None:
     log.info("Adhan notifier started")
 
     while True:
-        now = datetime.datetime.now(LONDON)
+        now = datetime.datetime.now(TZ)
 
         # New day: fetch today's times, post the timetable, reset what's been sent
         if now.date() != current_date:
             try:
-                prayer_times = get_prayer_times()
+                prayer_times = PROVIDER.get_times(now.date())
             except (requests.RequestException, KeyError, ValueError):
                 log.exception(
                     f"Couldn't fetch prayer times, trying again in {CHECK_EVERY}s"
