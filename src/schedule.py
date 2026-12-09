@@ -12,8 +12,8 @@ def prayers_due(
     ]
 
 
-def format_timetable(day: datetime.date, times: dict[str, str]) -> str:
+def format_timetable(city: str, day: datetime.date, times: dict[str, str]) -> str:
     """Build the morning message listing all of the day's prayer times."""
-    lines = [f"**Prayer times for {day:%A %d %B}**"]
+    lines = [f"**{city} prayer times for {day:%A %d %B}**"]
     lines += [f"{name}: {t}" for name, t in times.items()]
     return "\n".join(lines)
